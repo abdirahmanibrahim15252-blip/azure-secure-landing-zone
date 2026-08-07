@@ -1,0 +1,64 @@
+#cloud-config
+# Baseline hardening applied on first boot.
+# Everything here is deliberately boring: the goal is a host that fails closed.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - unattended-upgrades
+  - fail2ban
+  - auditd
+  - ufw
+
+write_files:
+  # Harden the SSH daemon. Key based login only, no root, short grace period.
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      ChallengeResponseAuthentication no
+      KbdInteractiveAuthentication no
+      PermitEmptyPasswords no
+      X11Forwarding no
+      MaxAuthTries 3
+      LoginGraceTime 30
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+      AllowTcpForwarding no
+
+  # Apply security updates automatically. An unpatched host is the most common
+  # way a lab like this would actually get owned.
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+  # Audit rules for the events worth reconstructing after an incident.
+  - path: /etc/audit/rules.d/hardening.rules
+    permissions: "0640"
+    content: |
+      -w /etc/passwd -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/sudoers -p wa -k privilege
+      -w /etc/ssh/sshd_config -p wa -k sshd
+      -w /var/log/auth.log -p wa -k authlog
+
+runcmd:
+  # Host firewall in addition to the NSG. Two layers, so a misconfigured NSG
+  # rule is not the only thing standing between the app and the internet.
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 22/tcp
+  - ufw allow 8080/tcp
+  - ufw --force enable
+
+  - systemctl enable --now fail2ban
+  - systemctl enable --now auditd
+  - augenrules --load || true
+  - systemctl restart ssh
+
+  # Leave a marker so the audit script can confirm cloud-init actually ran.
+  - date -Is > /var/log/hardening-applied.log

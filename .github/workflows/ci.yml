@@ -1,0 +1,49 @@
+name: CI
+
+# The audit logic is pure, so it can be tested on every push without touching
+# Azure and without any credentials in the repository.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  audit-tests:
+    name: Audit unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s scripts -t scripts -v
+
+      - name: Audit the deliberately broken sample environment
+        run: |
+          python3 scripts/azure_audit.py \
+            --resource-group rg-demo-insecure \
+            --from-json scripts/sample-inventory.json \
+            --output /tmp/report.md
+          cat /tmp/report.md
+
+  terraform-checks:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Check formatting
+        run: terraform -chdir=terraform fmt -check -recursive
+
+      - name: Validate configuration
+        run: |
+          terraform -chdir=terraform init -backend=false
+          terraform -chdir=terraform validate

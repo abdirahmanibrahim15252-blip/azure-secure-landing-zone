@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars and fill in your own values.
+# terraform.tfvars is git ignored so your subscription ID never reaches GitHub.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+project     = "slz"
+environment = "lab"
+location    = "norwayeast"
+
+# cat ~/.ssh/id_ed25519.pub
+admin_ssh_public_key = "ssh-ed25519 AAAA... you@example.com"
+
+# Bastion is roughly 1 NOK per hour and is off by default to keep the lab cheap.
+deploy_bastion = false

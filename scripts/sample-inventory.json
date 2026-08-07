@@ -1,0 +1,74 @@
+{
+  "_comment": "A deliberately misconfigured environment. Use it to see what the audit script catches without spending money on Azure: python3 scripts/azure_audit.py --resource-group rg-demo-insecure --from-json scripts/sample-inventory.json",
+  "nsgs": [
+    {
+      "name": "nsg-legacy-web",
+      "securityRules": [
+        {
+          "name": "allow-any-any",
+          "direction": "Inbound",
+          "access": "Allow",
+          "protocol": "*",
+          "destinationPortRange": "*",
+          "sourceAddressPrefix": "Internet",
+          "priority": 100
+        },
+        {
+          "name": "rdp-for-support",
+          "direction": "Inbound",
+          "access": "Allow",
+          "protocol": "Tcp",
+          "destinationPortRange": "3389",
+          "sourceAddressPrefix": "*",
+          "priority": 110
+        }
+      ]
+    },
+    {
+      "name": "nsg-db",
+      "securityRules": [
+        {
+          "name": "allow-postgres-from-anywhere",
+          "direction": "Inbound",
+          "access": "Allow",
+          "protocol": "Tcp",
+          "destinationPortRanges": ["5432", "5433"],
+          "sourceAddressPrefix": "0.0.0.0/0",
+          "priority": 100
+        },
+        {
+          "name": "deny-all-other-inbound",
+          "direction": "Inbound",
+          "access": "Deny",
+          "protocol": "*",
+          "destinationPortRange": "*",
+          "sourceAddressPrefix": "*",
+          "priority": 4096
+        }
+      ]
+    }
+  ],
+  "storage_accounts": [
+    {
+      "name": "stlegacybackups",
+      "enableHttpsTrafficOnly": false,
+      "minimumTlsVersion": "TLS1_0",
+      "allowBlobPublicAccess": true,
+      "networkRuleSet": { "defaultAction": "Allow" }
+    }
+  ],
+  "key_vaults": [
+    {
+      "name": "kv-legacy",
+      "properties": {
+        "enableSoftDelete": true,
+        "enablePurgeProtection": false,
+        "enableRbacAuthorization": false,
+        "networkAcls": { "defaultAction": "Allow" }
+      }
+    }
+  ],
+  "public_ips": [
+    { "name": "pip-vm-db01", "ipAddress": "20.31.44.2" }
+  ]
+}
